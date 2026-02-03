@@ -106,6 +106,26 @@ When using CLI you can pass domain as well
 E2B_DOMAIN=<your-domain> e2b <command>
 ```
 
+#### Creating Custom Templates
+
+Templates define the sandbox environment. See `packages/shared/README.md` for detailed documentation.
+
+**Quick start:**
+```bash
+export E2B_API_KEY="e2b_..."
+export E2B_DOMAIN="<your-domain>"
+
+# Create a new template (use CLI flags for first-time creation)
+e2b template create my-template --dockerfile Dockerfile --cpu-count 4 --memory-mb 16384
+
+# For rebuilds, use 'e2b template build' which reads from e2b.toml
+```
+
+**Resource limits** (CPU, RAM, disk) are controlled by team tiers in PostgreSQL. To increase limits:
+```sql
+UPDATE tiers SET disk_mb = 65536, max_vcpu = 8, max_ram_mb = 32768 WHERE id = 'base_v1';
+```
+
 #### Monitoring and logging jobs
 
 To access the nomad web UI, go to https://nomad.<your-domain.com>. Go to sign in, and when prompted for an API token, you can find this in GCP Secrets Manager. From here, you can see nomad jobs and tasks for both client and server, including logging.

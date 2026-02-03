@@ -1,20 +1,3 @@
-terraform {
-  required_providers {
-    cloudflare = {
-      source  = "cloudflare/cloudflare"
-      version = "4.19.0"
-    }
-  }
-}
-
-data "google_secret_manager_secret_version" "cloudflare_api_token" {
-  secret = var.cloudflare_api_token_secret_name
-}
-
-provider "cloudflare" {
-  api_token = data.google_secret_manager_secret_version.cloudflare_api_token.secret_data
-}
-
 locals {
   domain_map = { for d in var.additional_domains : replace(d, ".", "-") => d }
 
@@ -78,57 +61,48 @@ locals {
         request_path = "/v1/status/peers"
         port         = var.nomad_port
       }
-      groups = [{ group = var.server_instance_group }]
+      // TODO - 2026-01-21: To be removed after migration period (at least 1 weeks) - 2026-01-28
+      groups = [{ group = var.server_instance_group }, { group = var.server_regional_instance_group }]
     }
   }
   health_checked_backends = { for backend_index, backend_value in local.backends : backend_index => backend_value }
 }
 
-# ======== CLOUDFLARE ====================
+# ======== GOOGLE CLOUD DNS ====================
 
-data "cloudflare_zone" "domain" {
-  name = local.root_domain
+# Create DNS zone for the domain
+resource "google_dns_managed_zone" "e2b" {
+  name        = "${var.prefix}e2b-zone"
+  dns_name    = "${var.domain_name}."
+  description = "E2B DNS zone for ${var.domain_name}"
+  labels      = var.labels
 }
 
-resource "cloudflare_record" "dns_auth" {
-  zone_id = data.cloudflare_zone.domain.id
-  name    = google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].name
-  value   = google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].data
-  type    = google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].type
-  ttl     = 3600
+# DNS authorization record for TLS certificate validation
+resource "google_dns_record_set" "dns_auth" {
+  name         = google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].name
+  managed_zone = google_dns_managed_zone.e2b.name
+  type         = google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].type
+  ttl          = 300
+  rrdatas      = [google_certificate_manager_dns_authorization.dns_auth.dns_resource_record[0].data]
 }
 
-resource "cloudflare_record" "a_star" {
-  zone_id = data.cloudflare_zone.domain.id
-  name    = local.is_subdomain ? "*.${local.subdomain}" : "*"
-  value   = google_compute_global_forwarding_rule.https.ip_address
-  type    = "A"
-  comment = var.gcp_project_id
+# Wildcard A record for sandbox routing
+resource "google_dns_record_set" "wildcard" {
+  name         = "*.${var.domain_name}."
+  managed_zone = google_dns_managed_zone.e2b.name
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [google_compute_global_forwarding_rule.https.ip_address]
 }
 
-data "cloudflare_zone" "domains_additional" {
-  for_each = local.domain_map
-  name     = each.value
-}
-
-
-resource "cloudflare_record" "dns_auth_additional" {
-  for_each = local.domain_map
-  zone_id  = data.cloudflare_zone.domains_additional[each.key].id
-  name     = google_certificate_manager_dns_authorization.dns_auth_additional[each.key].dns_resource_record[0].name
-  value    = google_certificate_manager_dns_authorization.dns_auth_additional[each.key].dns_resource_record[0].data
-  type     = google_certificate_manager_dns_authorization.dns_auth_additional[each.key].dns_resource_record[0].type
-  ttl      = 3600
-}
-
-
-resource "cloudflare_record" "a_star_additional" {
-  for_each = local.domain_map
-  zone_id  = data.cloudflare_zone.domains_additional[each.key].id
-  name     = "*"
-  value    = google_compute_global_forwarding_rule.https.ip_address
-  type     = "A"
-  comment  = var.gcp_project_id
+# Root domain A record
+resource "google_dns_record_set" "root" {
+  name         = "${var.domain_name}."
+  managed_zone = google_dns_managed_zone.e2b.name
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [google_compute_global_forwarding_rule.https.ip_address]
 }
 
 # =======================================

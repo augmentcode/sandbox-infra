@@ -43,10 +43,6 @@ variable "api_nat_min_ports_per_vm" {
   type = number
 }
 
-variable "cloudflare_api_token_secret_name" {
-  type = string
-}
-
 variable "api_port" {
   type = object({
     name        = string
@@ -95,6 +91,10 @@ variable "api_instance_group" {
 }
 
 variable "server_instance_group" {
+  type = string
+}
+
+variable "server_regional_instance_group" {
   type = string
 }
 

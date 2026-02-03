@@ -16,3 +16,29 @@ Supported cloud providers:
 - 🚧 AWS
 - [ ] Azure
 - [ ] General linux machine
+
+## GCP Projects
+
+| Environment | Project ID |
+|-------------|------------|
+| **Dev** | `sandbox-env-dev-485817` |
+
+## Environment Configuration
+
+The `.env` files are stored in GCP Secret Manager (not in git). To download for a given environment:
+
+```bash
+# Download .env.dev
+gcloud secrets versions access latest --secret=e2b-env-dev --project=sandbox-env-dev-485817 > .env.dev
+
+# Set the environment
+make set-env ENV=dev
+```
+
+**Note:** You need the **Secret Manager Secret Accessor** role on the project to download secrets.
+
+## Creating Templates
+
+Templates define the sandbox environment (OS, packages, tools). See:
+- [`packages/shared/README.md`](./packages/shared/README.md) - Template creation guide
+- [`self-host.md`](./self-host.md#creating-custom-templates) - Quick start for self-hosted deployments

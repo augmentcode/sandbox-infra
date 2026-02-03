@@ -1,0 +1,13 @@
+# E2B Template Configuration
+# Template for Augment Code remote agent sandboxes
+
+# Template name (used as alias)
+template_name = "augment-base"
+
+# Path to Dockerfile (relative to this file)
+dockerfile = "Dockerfile"
+
+# Resources
+cpu_count = 4
+memory_mb = 16384
+
