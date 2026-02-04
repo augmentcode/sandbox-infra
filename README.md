@@ -27,6 +27,33 @@ Supported cloud providers:
 
 The `.env` files are stored in GCP Secret Manager (not in git). To download for a given environment:
 
+## Cluster Configuration
+
+### ⚠️ Important: Build and Client Clusters Must Use the Same CPU
+
+The **build cluster** and **client cluster** must use the **same CPU platform**. This is because:
+
+1. **Build cluster** creates Firecracker VM snapshots when building templates
+2. **Client cluster** restores those snapshots when creating sandboxes
+3. Firecracker snapshots are CPU-specific (TSC scaling, CPU features)
+
+If the CPUs don't match, you'll see errors like:
+```
+Could not set TSC scaling within the snapshot: Invalid argument (os error 22)
+```
+
+**Correct configuration example:**
+```bash
+# Both use n2d (AMD) with the same min_cpu_platform
+BUILD_CLUSTERS_CONFIG='{"default": {"machine":{"type":"n2d-standard-8","min_cpu_platform":"AMD Milan"}, ...}}'
+CLIENT_CLUSTERS_CONFIG='{"default": {"machine":{"type":"n2d-standard-16","min_cpu_platform":"AMD Milan"}, ...}}'
+```
+
+**Tips:**
+- Use the **newest available CPU platform** for your machine type to avoid GCP scheduling VMs on different generations
+- AMD (N2D) tends to have more consistent TSC behavior across generations than Intel
+- Other infrastructure (API, server, clickhouse, loki) can use any CPU - only build/client must match
+
 ```bash
 # Download .env.dev
 gcloud secrets versions access latest --secret=e2b-env-dev --project=sandbox-env-dev-485817 > .env.dev

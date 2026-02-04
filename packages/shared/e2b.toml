@@ -1,6 +1,9 @@
 # E2B Template Configuration
 # Template for Augment Code remote agent sandboxes
 
+# Template ID (required for sandbox creation and template rebuilds)
+template_id = "8v63yz4r5k37ghgqzo6c"
+
 # Template name (used as alias)
 template_name = "augment-base"
 
